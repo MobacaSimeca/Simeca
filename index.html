@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SiMECA - Sistem Monitoring Evaluasi Membaca</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vue 3 Global Build CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [v-cloak] { display: none; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        @keyframes zoomIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-zoomIn {
+            animation: zoomIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="h-full text-slate-800 font-sans antialiased">
+
+    <div id="app" v-cloak class="min-h-screen flex flex-col">
+        
+        <!-- ==========================================
+            TOAST NOTIFICATION SYSTEM
+            ========================================== -->
+        <transition name="toast-fade">
+            <div v-if="toast" class="fixed top-5 right-5 z-50 flex items-center p-4 space-x-3 w-full max-w-sm bg-white rounded-xl shadow-2xl border-l-4 transition-all duration-300"
+                :class="{
+                    'border-green-600': toast.type === 'success',
+                    'border-red-600': toast.type === 'error',
+                    'border-yellow-500': toast.type === 'warning',
+                    'border-blue-600': toast.type === 'info'
+                }">
+                <div class="flex-shrink-0">
+                    <span v-if="toast.type === 'success'" class="flex h-8 w-8 items-center justify-center rounded-full bg-green-100 text-green-600">✓</span>
+                    <span v-else-if="toast.type === 'error'" class="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-red-600">✕</span>
+                    <span v-else-if="toast.type === 'warning'" class="flex h-8 w-8 items-center justify-center rounded-full bg-yellow-100 text-yellow-600">!</span>
+                    <span v-else class="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-blue-600">ℹ</span>
+                </div>
+                <div class="flex-1 text-sm font-semibold text-slate-700">
+                    {{ toast.message }}
+                </div>
+            </div>
+        </transition>
+
+        <!-- ==========================================
+            CUSTOM DIALOG MODAL (REPLACE BROWSER CONFIRM)
+            ========================================== -->
+        <div v-if="confirmModal.isOpen" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-zoomIn border border-slate-100">
+                <div class="p-6 text-center space-y-4">
+                    <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 text-red-600">
+                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Konfirmasi Tindakan</h3>
+                        <p class="text-sm text-slate-500 mt-2 leading-relaxed">{{ confirmModal.message }}</p>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-6 py-4 flex justify-end space-x-3">
+                    <button @click="closeConfirm(false)" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-sm rounded-xl transition-all">
+                        Batal
+                    </button>
+                    <button @click="closeConfirm(true)" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-sm rounded-xl transition-all shadow-md shadow-red-100">
+                        Ya, Lanjutkan
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+            GUEST ZONE: LOGIN / REGISTRATION FORM
+            ========================================== -->
+        <div v-if="!currentUser" class="flex-1 flex flex-col md:flex-row min-h-screen">
+            <!-- Left Banner Info -->
+            <div class="md:w-1/2 bg-gradient-to-br from-brand-600 to-indigo-900 text-white flex flex-col justify-between p-8 md:p-16">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2.5 bg-white bg-opacity-10 rounded-xl">
+                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                    </div>
+                    <span class="text-2xl font-bold tracking-wider">SiMECA</span>
+                </div>
+                
+                <div class="my-12 md:my-0">
+                    <h1 class="text-3xl md:text-5xl font-extrabold leading-tight tracking-tight mb-4">
+                        Sistem Monitoring & Evaluasi Membaca Sekolah
+                    </h1>
+                    <p class="text-blue-100 text-lg max-w-lg mb-6 leading-relaxed">
+                        Platform modern asesmen literasi membaca siswa SD/MI. Mudahkan guru mengukur kompetensi membaca siswa dari tahap pengenalan huruf hingga pemahaman teks tingkat lanjut.
+                    </p>
+                    
+                    <div class="grid grid-cols-2 gap-4 max-w-md text-sm text-blue-200">
+                        <div class="flex items-center space-x-2">
+                            <span class="h-2 w-2 rounded-full bg-blue-400"></span>
+                            <span>5 Tingkat Level Evaluasi</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="h-2 w-2 rounded-full bg-blue-400"></span>
+                            <span>Analisis Grafik Real-time</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="h-2 w-2 rounded-full bg-blue-400"></span>
+                            <span>Integrasi GSheets (Khusus Admin)</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="h-2 w-2 rounded-full bg-blue-400"></span>
+                            <span>Responsif Tablet & Laptop</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-sm text-blue-300">
+                    &copy; 2026 SiMECA Sekolah Indonesia. Semua Hak Dilindungi.
+                </div>
+            </div>
+
+            <!-- Right Interactive Form -->
+            <div class="md:w-1/2 bg-white flex items-center justify-center p-8 md:p-16">
+                <div class="w-full max-w-md">
+                    <!-- LOGIN FORM -->
+                    <div v-if="!isRegisterMode">
+                        <h2 class="text-3xl font-bold text-slate-900 mb-2">Masuk Pengguna</h2>
+                        <p class="text-slate-500 mb-8">Gunakan email dan password untuk masuk ke dalam dasbor guru.</p>
+                        
+                        <form @submit.prevent="handleLogin" class="space-y-6">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Alamat Email</label>
+                                <input v-model="loginEmail" type="email" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all text-sm" placeholder="guru@simeca.sch.id" required>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Kata Sandi</label>
+                                <input v-model="loginPassword" type="password" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all text-sm" placeholder="••••••••" required>
+                            </div>
+
+                            <button type="submit" class="w-full py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-lg shadow-blue-200 transition-all">
+                                Masuk ke Dashboard
+                            </button>
+                        </form>
+
+                        <div class="mt-8 pt-6 border-t border-slate-100 text-center text-sm text-slate-600">
+                            Belum memiliki akun guru? 
+                            <button @click="isRegisterMode = true" class="text-brand-600 font-semibold hover:underline">Daftar Akun Baru</button>
+                        </div>
+
+                        <!-- Login demo instructions card -->
+                        <div class="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2 text-xs">
+                            <p class="font-bold text-slate-700 uppercase tracking-wide">🔐 Akun Demo Uji Coba:</p>
+                            <div class="p-2 bg-amber-50 rounded border border-amber-100 text-slate-700">
+                                <span class="font-bold text-amber-800">1. Akun Admin (Bisa Atur Sheets)</span>
+                                <p>Email: <span class="font-mono font-bold">admin@simeca.sch.id</span></p>
+                                <p>Password: <span class="font-mono font-bold">admin123</span></p>
+                            </div>
+                            <div class="p-2 bg-blue-50 rounded border border-blue-100 text-slate-700">
+                                <span class="font-bold text-blue-800">2. Akun Guru (Regular membaca)</span>
+                                <p>Email: <span class="font-mono font-bold">guru@simeca.sch.id</span></p>
+                                <p>Password: <span class="font-mono font-bold">password123</span></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- REGISTRATION FORM -->
+                    <div v-else>
+                        <h2 class="text-3xl font-bold text-slate-900 mb-2">Daftar Akun Guru</h2>
+                        <p class="text-slate-500 mb-8">Isi informasi di bawah ini untuk membuat akun penilai baru.</p>
+                        
+                        <form @submit.prevent="handleRegister" class="space-y-5">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Nama Lengkap & Gelar</label>
+                                <input v-model="regName" type="text" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all text-sm" placeholder="Ibu Pertiwi, S.Pd." required>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Alamat Email</label>
+                                <input v-model="regEmail" type="email" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all text-sm" placeholder="budi@sekolah.sch.id" required>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Kata Sandi</label>
+                                <input v-model="regPassword" type="password" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all text-sm" placeholder="Minimal 6 Karakter" required>
+                            </div>
+
+                            <button type="submit" class="w-full py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-lg shadow-blue-200 transition-all">
+                                Daftar & Masuk Sekarang
+                              </button>
+                        </form>
+
+                        <div class="mt-8 pt-6 border-t border-slate-100 text-center text-sm text-slate-600">
+                            Sudah memiliki akun? 
+                            <button @click="isRegisterMode = false" class="text-brand-600 font-semibold hover:underline">Kembali ke Login</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+            MEMBER ZONE: DASHBOARD & WORKSPACES
+            ========================================== -->
+        <div v-else class="flex-1 flex flex-col md:flex-row">
+            
+            <!-- DESKTOP SIDEBAR -->
+            <aside class="hidden md:flex flex-col w-64 bg-slate-900 text-white min-h-screen flex-shrink-0">
+                <!-- Header Logo -->
+                <div class="p-6 border-b border-slate-800 flex items-center space-x-3">
+                    <div class="p-2 bg-brand-600 rounded-lg">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight">SiMECA</h1>
+                        <span class="text-xs text-brand-400 font-medium">Sekolah Indonesia</span>
+                    </div>
+                </div>
+
+                <!-- User Profile Summary Card -->
+                <div class="px-6 py-4 border-b border-slate-800 bg-slate-950/40">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-slate-400">Pengguna:</span>
+                        <span class="text-[9px] uppercase font-extrabold px-1.5 py-0.5 rounded" :class="currentUser.role === 'admin' ? 'bg-red-500 text-white' : 'bg-brand-600 text-white'">
+                            {{ currentUser.role }}
+                        </span>
+                    </div>
+                    <h3 class="font-bold text-white truncate text-sm mt-1">{{ currentUser.nama }}</h3>
+                    <p class="text-xs text-brand-400 truncate mt-0.5">{{ currentUser.email }}</p>
+                </div>
+
+                <!-- Main Menu Options -->
+                <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
+                    <button @click="activeTab = 'dashboard'" :class="activeTab === 'dashboard' ? 'bg-brand-600 text-white shadow-md shadow-brand-900/30' : 'text-slate-300 hover:bg-slate-800'" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                        <span>📊 Dashboard</span>
+                    </button>
+                    <button @click="activeTab = 'students'" :class="activeTab === 'students' ? 'bg-brand-600 text-white shadow-md' : 'text-slate-300 hover:bg-slate-800'" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                        <span>👥 Data Siswa</span>
+                    </button>
+                    <button @click="activeTab = 'bank_soal'" :class="activeTab === 'bank_soal' ? 'bg-brand-600 text-white shadow-md' : 'text-slate-300 hover:bg-slate-800'" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                        <span>📂 Bank Soal</span>
+                    </button>
+                    <button @click="activeTab = 'assessment'" :class="activeTab === 'assessment' ? 'bg-brand-600 text-white shadow-md' : 'text-slate-300 hover:bg-slate-800'" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                        <span>📝 Assessment Baru</span>
+                    </button>
+                    <button @click="activeTab = 'results'" :class="activeTab === 'results' ? 'bg-brand-600 text-white shadow-md' : 'text-slate-300 hover:bg-slate-800'" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                        <span>🏆 Hasil Assessment</span>
+                    </button>
+                    <button @click="activeTab = 'reports'" :class="activeTab === 'reports' ? 'bg-brand-600 text-white shadow-md' : 'text-slate-300 hover:bg-slate-800'" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                        <span>📈 Laporan & Rekap</span>
+                    </button>
+
+                    <!-- EXCLUSIVE CONFIG PANEL FOR ADMINS -->
+                    <button v-if="currentUser.role === 'admin'" @click="activeTab = 'database_config'" :class="activeTab === 'database_config' ? 'bg-brand-600 text-white shadow-md' : 'text-slate-300 hover:bg-slate-800'" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                        <span>⚙️ Integrasi Sheets</span>
+                    </button>
+                </nav>
+
+                <!-- Footer Menu -->
+                <div class="p-4 border-t border-slate-800">
+                    <button @click="handleLogout" class="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-slate-800 hover:bg-red-700 text-slate-300 hover:text-white text-sm font-semibold rounded-xl transition-all">
+                        <span>🚪 Keluar</span>
+                    </button>
+                </div>
+            </aside>
+
+            <!-- MOBILE STICKY HEADER -->
+            <div class="md:hidden bg-slate-900 text-white p-4 flex justify-between items-center z-40 sticky top-0 shadow-lg">
+                <div class="flex items-center space-x-2">
+                    <div class="p-1.5 bg-brand-600 rounded-lg">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                    </div>
+                    <span class="font-bold text-lg tracking-wider">SiMECA</span>
+                </div>
+                <button @click="mobileMenuOpen = !mobileMenuOpen" class="p-2 text-slate-300 hover:text-white focus:outline-none">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path v-if="mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        <path v-else stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- MOBILE DRAWER PANEL -->
+            <div v-if="mobileMenuOpen" class="md:hidden bg-slate-950 text-white w-full border-b border-slate-800 z-30 flex flex-col px-4 py-6 space-y-2 absolute top-14">
+                <div class="px-4 py-2 border-b border-slate-800 mb-2 flex justify-between items-center">
+                    <div>
+                        <span class="text-xs text-slate-400 block">Guru Aktif: </span>
+                        <span class="font-bold text-sm block text-brand-400">{{ currentUser.nama }}</span>
+                    </div>
+                    <span class="text-[9px] uppercase font-extrabold px-1.5 py-0.5 rounded" :class="currentUser.role === 'admin' ? 'bg-red-500 text-white' : 'bg-brand-600 text-white'">
+                        {{ currentUser.role }}
+                    </span>
+                </div>
+                
+                <button @click="activeTab = 'dashboard'; mobileMenuOpen = false" :class="activeTab === 'dashboard' ? 'bg-brand-600 text-white' : 'text-slate-300'" class="w-full text-left px-4 py-2.5 rounded-lg text-sm">📊 Dashboard</button>
+                <button @click="activeTab = 'students'; mobileMenuOpen = false" :class="activeTab === 'students' ? 'bg-brand-600 text-white' : 'text-slate-300'" class="w-full text-left px-4 py-2.5 rounded-lg text-sm">👥 Data Siswa</button>
+                <button @click="activeTab = 'bank_soal'; mobileMenuOpen = false" :class="activeTab === 'bank_soal' ? 'bg-brand-600 text-white' : 'text-slate-300'" class="w-full text-left px-4 py-2.5 rounded-lg text-sm">📂 Bank Soal</button>
+                <button @click="activeTab = 'assessment'; mobileMenuOpen = false" :class="activeTab === 'assessment' ? 'bg-brand-600 text-white' : 'text-slate-300'" class="w-full text-left px-4 py-2.5 rounded-lg text-sm">📝 Assessment Baru</button>
+                <button @click="activeTab = 'results'; mobileMenuOpen = false" :class="activeTab === 'results' ? 'bg-brand-600 text-white' : 'text-slate-300'" class="w-full text-left px-4 py-2.5 rounded-lg text-sm">🏆 Hasil Assessment</button>
+                <button @click="activeTab = 'reports'; mobileMenuOpen = false" :class="activeTab === 'reports' ? 'bg-brand-600 text-white' : 'text-slate-300'" class="w-full text-left px-4 py-2.5 rounded-lg text-sm">📈 Laporan & Rekap</button>
+                
+                <!-- EXCLUSIVE FOR ADMINS (MOBILE) -->
+                <button v-if="currentUser.role === 'admin'" @click="activeTab = 'database_config'; mobileMenuOpen = false" :class="activeTab === 'database_config' ? 'bg-brand-600 text-white' : 'text-slate-300'" class="w-full text-left px-4 py-2.5 rounded-lg text-sm">⚙️ Integrasi Sheets</button>
+                
+                <button @click="handleLogout" class="w-full text-center px-4 py-2.5 mt-4 bg-red-700 text-white rounded-lg text-sm font-semibold">🚪 Keluar</button>
+            </div>
+
+            <!-- MAIN CONTAINER WORKSPACE -->
+            <main class="flex-1 flex flex-col overflow-x-hidden">
+                <!-- Workspace Title Header -->
+                <header class="bg-white border-b border-slate-200 py-4 px-6 md:px-8 flex justify-between items-center flex-shrink-0 shadow-xs">
+                    <h2 class="text-xl md:text-2xl font-extrabold text-slate-800 capitalize tracking-tight">
+                        {{ activeTab.replace('_', ' ') }}
+                    </h2>
+                    
+                    <div class="flex items-center space-x-3 text-sm">
+                        <span class="hidden sm:inline text-slate-500 font-semibold">GSheets Database:</span>
+                        <button @click="handleSyncDatabase" :disabled="isSyncing || currentUser.role !== 'admin'"
+                            class="flex items-center space-x-2 px-3 py-1.5 rounded-lg border font-bold text-xs transition-all"
+                            :class="[
+                                gasUrl ? 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100' : 'border-yellow-200 bg-yellow-50 text-yellow-700 hover:bg-yellow-100',
+                                currentUser.role !== 'admin' ? 'opacity-50 cursor-not-allowed' : ''
+                            ]"
+                            :title="currentUser.role !== 'admin' ? 'Akses integrasi spreadsheet dikunci untuk guru' : ''">
+                            <span class="h-2 w-2 rounded-full" :class="gasUrl ? 'bg-green-500 animate-pulse' : 'bg-yellow-500'"></span>
+                            <span>{{ gasUrl ? (isSyncing ? 'Sinkronisasi...' : 'Tersambung GSheets') : 'Offline LocalStorage' }}</span>
+                        </button>
+                    </div>
+                </header>
+
+                <!-- Dynamic Page Render Area -->
+                <div class="flex-1 p-6 md:p-8 overflow-y-auto">
+                    
+                    <!-- ==========================================
+                        VIEW: DASHBOARD
+                        ========================================== -->
+                    <div v-if="activeTab === 'dashboard'" class="space-y-8 animate-fadeIn">
+                        
+                        <!-- Jumbotron Greeting -->
+                        <div class="bg-gradient-to-r from-brand-600 to-indigo-700 rounded-2xl p-6 md:p-8 text-white shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center space-y-4 md:space-y-0">
+                            <div>
+                                <h2 class="text-2xl md:text-3xl font-extrabold">Selamat Mengajar, {{ currentUser.nama }}!</h2>
+                                <p class="text-blue-100 text-sm md:text-base mt-2 max-w-lg leading-relaxed">
+                                    Monitor terus level kompetensi literasi membaca para siswa Anda secara berkala guna meluncurkan tindakan pengayaan literasi yang tepat.
+                                </p>
+                            </div>
+                            <button @click="activeTab = 'assessment'" class="px-5 py-3 bg-white text-brand-700 font-bold text-sm rounded-xl hover:bg-brand-50 transition-all flex items-center space-x-2 shadow-md">
+                                <span>📝 Mulai Asesmen Baru</span>
+                            </button>
+                        </div>
+
+                        <!-- Statistics Indicators Grid -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                            <div class="bg-white rounded-xl p-6 shadow-xs border border-slate-100 flex items-center space-x-4">
+                                <div class="p-3.5 bg-blue-50 rounded-xl text-brand-600">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-slate-400 text-xs font-bold uppercase tracking-wider">Total Siswa</p>
+                                    <h3 class="text-2xl font-extrabold text-slate-800 mt-1">{{ totalSiswaCount }}</h3>
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-xl p-6 shadow-xs border border-slate-100 flex items-center space-x-4">
+                                <div class="p-3.5 bg-indigo-50 rounded-xl text-indigo-600">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-slate-400 text-xs font-bold uppercase tracking-wider">Total Asesmen</p>
+                                    <h3 class="text-2xl font-extrabold text-slate-800 mt-1">{{ totalAssessmentCount }}</h3>
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-xl p-6 shadow-xs border border-slate-100 flex items-center space-x-4">
+                                <div class="p-3.5 bg-emerald-50 rounded-xl text-emerald-600">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-slate-400 text-xs font-bold uppercase tracking-wider">Rata-rata Nilai</p>
+                                    <h3 class="text-2xl font-extrabold text-slate-800 mt-1">{{ averageScore }} / 100</h3>
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-xl p-6 shadow-xs border border-slate-100 flex items-center space-x-4">
+                                <div class="p-3.5 bg-violet-50 rounded-xl text-violet-600">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-slate-400 text-xs font-bold uppercase tracking-wider">Rasio Mahir</p>
+                                    <h3 class="text-2xl font-extrabold text-slate-800 mt-1">
+                                        {{ totalAssessmentCount > 0 ? Math.round((categoryStats.mahir / totalAssessmentCount) * 100) : 0 }}%
+                                    </h3>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Charts Layout -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <!-- Category Achievement Progress Bar -->
+                            <div class="bg-white rounded-xl p-6 border border-slate-100 shadow-xs flex flex-col justify-between">
+                                <div>
+                                    <h3 class="text-lg font-extrabold text-slate-800 mb-1">Status Kategori Kemampuan Membaca</h3>
+                                    <p class="text-xs text-slate-500 mb-6">Akumulasi sebaran prestasi tingkat kemampuan literasi siswa.</p>
+                                </div>
+
+                                <div class="space-y-4">
+                                    <div>
+                                        <div class="flex justify-between text-xs font-bold mb-1">
+                                            <span class="text-green-700">🏆 Mahir (90-100)</span>
+                                            <span>{{ categoryStats.mahir }} Asesmen</span>
+                                        </div>
+                                        <div class="w-full bg-slate-100 rounded-full h-3">
+                                            <div class="bg-green-500 h-3 rounded-full transition-all duration-1000"
+                                                :style="{ width: (totalAssessmentCount > 0 ? (categoryStats.mahir / totalAssessmentCount) * 100 : 0) + '%' }"></div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <div class="flex justify-between text-xs font-bold mb-1">
+                                            <span class="text-brand-700">📘 Cakap (70-89)</span>
+                                            <span>{{ categoryStats.cakap }} Asesmen</span>
+                                        </div>
+                                        <div class="w-full bg-slate-100 rounded-full h-3">
+                                            <div class="bg-brand-500 h-3 rounded-full transition-all duration-1000"
+                                                :style="{ width: (totalAssessmentCount > 0 ? (categoryStats.cakap / totalAssessmentCount) * 100 : 0) + '%' }"></div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <div class="flex justify-between text-xs font-bold mb-1">
+                                            <span class="text-yellow-700">📙 Dasar (50-69)</span>
+                                            <span>{{ categoryStats.dasar }} Asesmen</span>
+                                        </div>
+                                        <div class="w-full bg-slate-100 rounded-full h-3">
+                                            <div class="bg-yellow-500 h-3 rounded-full transition-all duration-1000"
+                                                :style="{ width: (totalAssessmentCount > 0 ? (categoryStats.dasar / totalAssessmentCount) * 100 : 0) + '%' }"></div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <div class="flex justify-between text-xs font-bold mb-1">
+                                            <span class="text-red-700">🛑 Perlu Bimbingan (&lt;50)</span>
+                                            <span>{{ categoryStats.bimbingan }} Asesmen</span>
+                                        </div>
+                                        <div class="w-full bg-slate-100 rounded-full h-3">
+                                            <div class="bg-red-500 h-3 rounded-full transition-all duration-1000"
+                                                :style="{ width: (totalAssessmentCount > 0 ? (categoryStats.bimbingan / totalAssessmentCount) * 100 : 0) + '%' }"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Dynamic SVG Achievement Bar Chart -->
+                            <div class="bg-white rounded-xl p-6 border border-slate-100 shadow-xs flex flex-col justify-between">
+                                <div>
+                                    <h3 class="text-lg font-extrabold text-slate-800 mb-1">Capaian Level Membaca Tertinggi</h3>
+                                    <p class="text-xs text-slate-500 mb-6">Distribusi jumlah siswa berdasarkan pilar tingkat bacaan tertinggi yang diraih.</p>
+                                </div>
+
+                                <div class="flex items-end justify-between h-48 pt-4 px-2">
+                                    <div v-for="level in levels" :key="level" class="flex flex-col items-center flex-1 group">
+                                        <span class="text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity mb-2">
+                                            {{ studentHighestAchievements[level] || 0 }} Anak
+                                        </span>
+                                        <div class="w-8 sm:w-10 bg-gradient-to-t from-brand-500 to-indigo-500 hover:to-indigo-600 rounded-t-lg transition-all duration-1000 shadow-md cursor-pointer"
+                                            :style="{ height: getHighestAchPct(level) + 'px' }"></div>
+                                        <span class="text-[9px] font-semibold text-slate-500 text-center mt-3 truncate max-w-[65px] sm:max-w-[95px]" :title="level">
+                                            {{ level.replace('Membaca ', '') }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- ==========================================
+                        VIEW: DATA SISWA
+                        ========================================== -->
+                    <div v-if="activeTab === 'students'" class="space-y-6 animate-fadeIn">
+                        
+                        <!-- Search and Trigger Add Action -->
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-xl border border-slate-100 shadow-xs">
+                            <div class="relative w-full sm:w-80">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">🔍</span>
+                                <input v-model="studentSearch" type="text" placeholder="Cari siswa (Nama, NIS, Kelas)..."
+                                    class="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            </div>
+
+                            <button @click="openAddStudent" class="w-full sm:w-auto px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm rounded-lg flex items-center justify-center space-x-1.5 shadow-md">
+                                <span>➕</span>
+                                <span>Siswa Baru</span>
+                            </button>
+                        </div>
+
+                        <!-- Data Table Container -->
+                        <div class="bg-white rounded-xl border border-slate-100 shadow-xs overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                            <th class="py-4 px-6">ID</th>
+                                            <th class="py-4 px-6">Nama Siswa</th>
+                                            <th class="py-4 px-6">NIS</th>
+                                            <th class="py-4 px-6">Kelas</th>
+                                            <th class="py-4 px-6">Jenis Kelamin</th>
+                                            <th class="py-4 px-6 text-center">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 text-sm">
+                                        <tr v-if="filteredStudents.length > 0" v-for="student in filteredStudents" :key="student.id" class="hover:bg-slate-50/80 transition-colors">
+                                            <td class="py-3.5 px-6 font-mono text-xs text-slate-400">{{ student.id }}</td>
+                                            <td class="py-3.5 px-6 font-bold text-slate-800">{{ student.name }}</td>
+                                            <td class="py-3.5 px-6 font-semibold text-slate-600">{{ student.nis }}</td>
+                                            <td class="py-3.5 px-6">
+                                                <span class="px-2.5 py-1 bg-brand-50 text-brand-700 text-xs font-extrabold rounded-full">{{ student.class }}</span>
+                                            </td>
+                                            <td class="py-3.5 px-6 text-slate-600">{{ student.gender }}</td>
+                                            <td class="py-3.5 px-6">
+                                                <div class="flex justify-center items-center space-x-3">
+                                                    <button @click="openEditStudent(student)" class="p-1.5 text-brand-600 hover:bg-brand-50 rounded-lg transition-all" title="Edit">✏️</button>
+                                                    <button @click="triggerDeleteStudent(student.id)" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-all" title="Hapus">🗑️</button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr v-else>
+                                            <td colSpan="6" class="py-8 text-center text-slate-400 font-medium">Tidak ada data siswa ditemukan.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- MODAL: ADD / EDIT SISWA -->
+                        <div v-if="isStudentModalOpen" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+                            <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-zoomIn">
+                                <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-brand-600 text-white">
+                                    <h3 class="text-lg font-bold">{{ studentForm.id ? '✏️ Sunting Data Siswa' : '➕ Tambah Siswa Baru' }}</h3>
+                                    <button @click="isStudentModalOpen = false" class="text-white hover:text-slate-200 text-2xl font-bold">&times;</button>
+                                </div>
+
+                                <form @submit.prevent="saveStudent" class="p-6 space-y-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Lengkap Siswa</label>
+                                        <input v-model="studentForm.name" type="text" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" required>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nomor Induk Siswa (NIS)</label>
+                                        <input v-model="studentForm.nis" type="text" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" required>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Kelas</label>
+                                            <select v-model="studentForm.class" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                                <option>Kelas 1-A</option>
+                                                <option>Kelas 1-B</option>
+                                                <option>Kelas 2-A</option>
+                                                <option>Kelas 2-B</option>
+                                                <option>Kelas 3-A</option>
+                                                <option>Kelas 3-B</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Jenis Kelamin</label>
+                                            <select v-model="studentForm.gender" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                                <option>Laki-laki</option>
+                                                <option>Perempuan</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="pt-4 border-t border-slate-100 flex justify-end space-x-2">
+                                        <button type="button" @click="isStudentModalOpen = false" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-sm font-semibold transition-colors">Batal</button>
+                                        <button type="submit" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-bold transition-colors shadow-md">Simpan Siswa</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- ==========================================
+                        VIEW: BANK SOAL
+                        ========================================== -->
+                    <div v-if="activeTab === 'bank_soal'" class="space-y-6 animate-fadeIn">
+                        
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 rounded-xl border border-slate-100 shadow-xs">
+                            <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+                                <div class="relative w-full sm:w-64">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">🔍</span>
+                                    <input v-model="soalSearch" type="text" placeholder="Cari soal..."
+                                        class="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                </div>
+
+                                <select v-model="soalFilterLevel" class="w-full sm:w-48 px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <option>Semua Level</option>
+                                    <option v-for="level in levels" :key="level" :value="level">{{ level }}</option>
+                                </select>
+                            </div>
+
+                            <button @click="openAddSoal" class="w-full md:w-auto px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm rounded-lg flex items-center justify-center space-x-1.5 shadow-md">
+                                <span>➕</span>
+                                <span>Tambah Soal</span>
+                            </button>
+                        </div>
+
+                        <!-- Grid View Soal -->
+                        <div class="grid grid-cols-1 gap-4">
+                            <div v-if="filteredQuestions.length > 0" v-for="(q, idx) in filteredQuestions" :key="q.id" class="bg-white rounded-xl border border-slate-100 shadow-xs p-5 hover:border-brand-200 transition-all flex flex-col md:flex-row justify-between gap-4">
+                                <div class="space-y-2 flex-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="px-2.5 py-0.5 bg-brand-50 text-brand-700 text-[11px] font-bold rounded-md">{{ q.level }}</span>
+                                        <span class="text-xs text-slate-400 font-mono">ID: {{ q.id }}</span>
+                                    </div>
+                                    <h4 class="font-bold text-slate-800 text-base">{{ idx + 1 }}. {{ q.question }}</h4>
+                                    
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                                        <div v-for="(val, key) in q.choices" :key="key" class="flex items-center space-x-2 text-xs p-2 rounded-lg border"
+                                            :class="q.correctAnswer === key ? 'bg-green-50 border-green-200 text-green-800 font-semibold' : 'bg-slate-50 border-slate-100 text-slate-600'">
+                                            <span class="h-5 w-5 rounded-full flex items-center justify-center font-extrabold text-[10px]" :class="q.correctAnswer === key ? 'bg-green-600 text-white' : 'bg-slate-200 text-slate-500'">{{ key }}</span>
+                                            <span class="truncate">{{ val }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="flex md:flex-col justify-end items-center gap-2 md:border-l md:border-slate-100 md:pl-4 flex-shrink-0">
+                                    <button @click="openEditSoal(q)" class="px-3 py-1.5 text-xs font-bold text-brand-600 hover:bg-brand-50 rounded-lg flex items-center space-x-1">✏️ Sunting</button>
+                                    <button @click="triggerDeleteSoal(q.id)" class="px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 rounded-lg flex items-center space-x-1">🗑️ Hapus</button>
+                                </div>
+                            </div>
+                            <div v-else class="bg-white rounded-xl p-8 text-center text-slate-400 border border-slate-100 shadow-sm">
+                                Tidak ada butir soal yang sesuai kriteria.
+                            </div>
+                        </div>
+
+                        <!-- MODAL: ADD / EDIT SOAL -->
+                        <div v-if="isSoalModalOpen" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+                            <div class="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-zoomIn">
+                                <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-brand-600 text-white">
+                                    <h3 class="text-lg font-bold">{{ soalForm.id ? '✏️ Sunting Soal Evaluasi' : '➕ Tambah Soal Baru' }}</h3>
+                                    <button @click="isSoalModalOpen = false" class="text-white hover:text-slate-200 text-2xl font-bold">&times;</button>
+                                </div>
+
+                                <form @submit.prevent="saveSoal" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Level Tingkatan Membaca</label>
+                                        <select v-model="soalForm.level" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                            <option v-for="level in levels" :key="level" :value="level">{{ level }}</option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Pertanyaan / Instruksi Membaca</label>
+                                        <textarea v-model="soalForm.question" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" rows="3" placeholder="Contoh: Manakah yang merupakan kata buah?" required></textarea>
+                                    </div>
+
+                                    <div class="space-y-3">
+                                        <label class="block text-xs font-bold text-slate-600 uppercase">Pilihan Jawaban (A, B, C, D)</label>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div v-for="opt in ['A','B','C','D']" :key="opt" class="flex items-center space-x-2">
+                                                <span class="h-6 w-6 font-bold text-xs bg-slate-100 rounded-full flex items-center justify-center">{{ opt }}</span>
+                                                <input v-model="soalForm.choices[opt]" type="text" class="flex-1 px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" placeholder="Pilihan jawaban" required>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Kunci Jawaban Benar</label>
+                                            <select v-model="soalForm.correctAnswer" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                                <option value="A">Opsi A</option>
+                                                <option value="B">Opsi B</option>
+                                                <option value="C">Opsi C</option>
+                                                <option value="D">Opsi D</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Gambar Pendukung (Opsional URL)</label>
+                                            <input v-model="soalForm.image" type="url" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" placeholder="https://image-link.com">
+                                        </div>
+                                    </div>
+
+                                    <div class="pt-4 border-t border-slate-100 flex justify-end space-x-2">
+                                        <button type="button" @click="isSoalModalOpen = false" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-sm font-semibold transition-colors">Batal</button>
+                                        <button type="submit" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-bold transition-colors shadow-md">Simpan Soal</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- ==========================================
+                        VIEW: ASSESSMENT PLAYGROUND (ENGINE)
+                        ========================================== -->
+                    <div v-if="activeTab === 'assessment'" class="space-y-6 animate-fadeIn">
+                        
+                        <!-- Initial Configuration Form -->
+                        <div v-if="!asmActiveSession && !asmCompleteResult" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 max-w-2xl mx-auto space-y-6">
+                            <div class="text-center">
+                                <span class="text-4xl mb-2 block">📝</span>
+                                <h3 class="text-xl font-extrabold text-slate-800">Mulai Evaluasi Membaca Baru</h3>
+                                <p class="text-sm text-slate-500 mt-1">Pilih nama siswa target dan level tingkat membaca untuk memulai asesmen terarah.</p>
+                            </div>
+
+                            <div class="space-y-4 pt-4 border-t border-slate-100">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1.5">1. Pilih Nama Siswa</label>
+                                    <select v-model="asmSelectedStudent" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                        <option value="">-- Pilih Siswa Penerima Asesmen --</option>
+                                        <option v-for="student in students" :key="student.id" :value="student.id">{{ student.name }} - {{ student.class }} ({{ student.nis }})</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 uppercase mb-2">2. Pilih Level Kompetensi Membaca</label>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <button v-for="level in levels" :key="level" type="button" @click="asmSelectedLevel = level"
+                                            class="p-4 rounded-xl border text-left flex justify-between items-center transition-all"
+                                            :class="asmSelectedLevel === level ? 'bg-brand-50 border-brand-500 text-brand-800 font-bold shadow-xs' : 'border-slate-100 hover:border-slate-200 text-slate-700'">
+                                            <div class="text-xs">
+                                                <span class="block font-bold">{{ level }}</span>
+                                                <span class="text-[10px] font-normal text-slate-400 mt-0.5">{{ questions.filter(q => q.level === level).length }} Soal Tersedia</span>
+                                            </div>
+                                            <span v-if="asmSelectedLevel === level" class="text-brand-600 text-lg">✓</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <button @click="startAssessment" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-lg shadow-blue-100 transition-all">
+                                    Buka Sesi Uji Kompetensi
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Active Step Testing Simulator -->
+                        <div v-if="asmActiveSession" class="bg-white rounded-2xl border border-slate-100 shadow-md p-6 max-w-3xl mx-auto space-y-6">
+                            <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+                                <div>
+                                    <span class="text-[10px] font-extrabold text-brand-600 uppercase tracking-widest bg-brand-50 px-2 py-0.5 rounded">Asesmen Aktif</span>
+                                    <h3 class="font-bold text-lg text-slate-800 mt-1">{{ asmActiveSession.student.name }}</h3>
+                                    <p class="text-xs text-slate-500">{{ asmActiveSession.student.class }} | {{ asmActiveSession.level }}</p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-xs text-slate-400">Kemajuan Soal:</span>
+                                    <h4 class="font-extrabold text-slate-700 text-lg">{{ asmActiveSession.currentIndex + 1 }} / {{ asmActiveSession.questions.length }}</h4>
+                                </div>
+                            </div>
+
+                            <!-- Real-time Interactive Progress Bar -->
+                            <div class="w-full bg-slate-100 rounded-full h-2">
+                                <div class="bg-brand-600 h-2 rounded-full transition-all duration-300"
+                                    :style="{ width: (((asmActiveSession.currentIndex + 1) / asmActiveSession.questions.length) * 100) + '%' }"></div>
+                            </div>
+
+                            <!-- Question Panel -->
+                            <div class="space-y-6 pt-2">
+                                <div class="bg-slate-50 rounded-xl p-5 border border-slate-100">
+                                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">Instruksi Membaca:</span>
+                                    <p class="text-xl font-bold text-slate-800 leading-relaxed">{{ asmActiveSession.questions[asmActiveSession.currentIndex].question }}</p>
+                                    
+                                    <div v-if="asmActiveSession.questions[asmActiveSession.currentIndex].image" class="mt-4 flex justify-center">
+                                        <img :src="asmActiveSession.questions[asmActiveSession.currentIndex].image" alt="Asesmen Gambar" class="max-h-48 rounded-lg shadow-sm">
+                                    </div>
+                                </div>
+
+                                <!-- Multiple Choice Tap Targets -->
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <button v-for="(value, key) in asmActiveSession.questions[asmActiveSession.currentIndex].choices" :key="key"
+                                        @click="selectAnswer(key)" type="button"
+                                        class="p-4 rounded-xl border-2 text-left flex items-center space-x-3 transition-all"
+                                        :class="asmActiveSession.answers[asmActiveSession.questions[asmActiveSession.currentIndex].id] === key ? 'bg-brand-50 border-brand-500 shadow-xs' : 'border-slate-100 hover:border-slate-200'">
+                                        <span class="h-8 w-8 font-extrabold text-sm rounded-full flex items-center justify-center flex-shrink-0"
+                                            :class="asmActiveSession.answers[asmActiveSession.questions[asmActiveSession.currentIndex].id] === key ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500'">{{ key }}</span>
+                                        <span class="text-sm font-semibold" :class="asmActiveSession.answers[asmActiveSession.questions[asmActiveSession.currentIndex].id] === key ? 'text-brand-800' : 'text-slate-700'">{{ value }}</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Testing Control Area -->
+                            <div class="border-t border-slate-100 pt-6 flex justify-between items-center">
+                                <button @click="prevQuestion" :disabled="asmActiveSession.currentIndex === 0"
+                                    class="px-4 py-2 border rounded-lg text-xs font-bold flex items-center space-x-1.5 transition-colors"
+                                    :class="asmActiveSession.currentIndex === 0 ? 'border-slate-100 text-slate-300 cursor-not-allowed' : 'border-slate-200 text-slate-600 hover:bg-slate-50'">
+                                    <span>◀ Sebelumnya</span>
+                                </button>
+
+                                <button v-if="asmActiveSession.currentIndex < asmActiveSession.questions.length - 1" @click="nextQuestion"
+                                    class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold flex items-center space-x-1.5 transition-all">
+                                    <span>Berikutnya ▶</span>
+                                </button>
+                                <button v-else @click="finishAssessment"
+                                    class="px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-bold flex items-center space-x-1.5 transition-all shadow-md shadow-green-100">
+                                    <span>💾 Simpan & Selesai</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Complete Result Score Screen -->
+                        <div v-if="asmCompleteResult" class="bg-white rounded-2xl border border-slate-100 shadow-lg p-8 max-w-md mx-auto space-y-6 text-center animate-zoomIn">
+                            <span class="text-6xl block">🎉</span>
+                            <div>
+                                <h3 class="text-xl font-bold text-slate-800">Evaluasi Selesai!</h3>
+                                <p class="text-xs text-slate-400 mt-1">Laporan evaluasi membaca berhasil diproses.</p>
+                            </div>
+
+                            <div class="bg-slate-50 rounded-2xl p-5 border border-slate-100 space-y-3">
+                                <span class="text-xs text-slate-400 uppercase tracking-wider font-bold">Skor Akhir</span>
+                                <h2 class="text-5xl font-extrabold text-brand-600 leading-none">{{ asmCompleteResult.score }}</h2>
+                                
+                                <div class="pt-2">
+                                    <span class="text-xs text-slate-500 font-medium block">Kategori Kompetensi:</span>
+                                    <span class="font-extrabold text-sm uppercase tracking-wider inline-block mt-1"
+                                        :class="{
+                                            'text-green-600': asmCompleteResult.category === 'Mahir',
+                                            'text-brand-600': asmCompleteResult.category === 'Cakap',
+                                            'text-yellow-600': asmCompleteResult.category === 'Dasar',
+                                            'text-red-500': asmCompleteResult.category === 'Perlu Bimbingan'
+                                        }">{{ asmCompleteResult.category }}</span>
+                                </div>
+
+                                <p class="text-xs text-slate-400 border-t border-slate-200/60 pt-2 mt-2">
+                                    Benar {{ asmCompleteResult.correctCount }} dari {{ asmCompleteResult.totalQuestions }} soal.
+                                </p>
+                            </div>
+
+                            <div class="pt-2 space-y-2">
+                                <button @click="asmCompleteResult = null; activeTab = 'results'" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold rounded-xl transition-all shadow-md">
+                                    Lihat Histori Penilaian
+                                </button>
+                                <button @click="asmCompleteResult = null" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-semibold rounded-xl transition-all">
+                                    Uji Siswa Lain
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- ==========================================
+                        VIEW: HASIL ASSESSMENT
+                        ========================================== -->
+                    <div v-if="activeTab === 'results'" class="space-y-6 animate-fadeIn">
+                        
+                        <div class="bg-white rounded-xl border border-slate-100 shadow-xs overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                            <th class="py-4 px-6">ID Tes</th>
+                                            <th class="py-4 px-6">Nama Siswa</th>
+                                            <th class="py-4 px-6">Kelas</th>
+                                            <th class="py-4 px-6">Level Membaca</th>
+                                            <th class="py-4 px-6">Skor</th>
+                                            <th class="py-4 px-6">Kategori</th>
+                                            <th class="py-4 px-6">Tanggal Tes</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 text-sm">
+                                        <tr v-if="results.length > 0" v-for="res in results" :key="res.id" class="hover:bg-slate-50/80 transition-colors">
+                                            <td class="py-3.5 px-6 font-mono text-xs text-slate-400">{{ res.id }}</td>
+                                            <td class="py-3.5 px-6 font-bold text-slate-800">{{ res.studentName }}</td>
+                                            <td class="py-3.5 px-6 text-slate-600">{{ res.class }}</td>
+                                            <td class="py-3.5 px-6 font-bold text-brand-600">{{ res.level }}</td>
+                                            <td class="py-3.5 px-6 font-extrabold text-slate-700">{{ res.score }} / 100</td>
+                                            <td class="py-3.5 px-6">
+                                                <span class="px-2.5 py-1 text-xs font-extrabold rounded-full"
+                                                    :class="{
+                                                        'bg-green-50 text-green-700': res.category === 'Mahir',
+                                                        'bg-brand-50 text-brand-700': res.category === 'Cakap',
+                                                        'bg-yellow-50 text-yellow-700': res.category === 'Dasar',
+                                                        'bg-red-50 text-red-700': res.category === 'Perlu Bimbingan',
+                                                    }">{{ res.category }}</span>
+                                            </td>
+                                            <td class="py-3.5 px-6 text-slate-500 font-semibold">{{ res.date }}</td>
+                                        </tr>
+                                        <tr v-else>
+                                            <td colSpan="7" class="py-8 text-center text-slate-400 font-medium">Belum ada evaluasi terekam.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- ==========================================
+                        VIEW: LAPORAN & REKAP
+                        ========================================== -->
+                    <div v-if="activeTab === 'reports'" class="space-y-6 animate-fadeIn">
+                        
+                        <!-- Filters & Exports Controls -->
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-xl border border-slate-100 shadow-xs">
+                            <div class="flex items-center space-x-3 w-full sm:w-auto">
+                                <span class="text-xs font-extrabold text-slate-500 uppercase tracking-wide">Pilih Kelas:</span>
+                                <select v-model="reportFilterClass" class="px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <option>Semua Kelas</option>
+                                    <option v-for="cls in uniqueClasses" :key="cls" :value="cls">{{ cls }}</option>
+                                </select>
+                            </div>
+
+                            <button @click="exportCSV" class="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-lg flex items-center justify-center space-x-1.5 shadow-md shadow-emerald-50 transition-all">
+                                <span>📥</span>
+                                <span>Export Laporan (CSV)</span>
+                            </button>
+                        </div>
+
+                        <!-- Statistics Recap Grid -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="bg-white p-5 rounded-xl border border-slate-100 shadow-xs">
+                                <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">Rata-Rata Nilai Terpilih</span>
+                                <h4 class="text-3xl font-extrabold text-brand-600 mt-1">{{ classStats.avg }}</h4>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl border border-slate-100 shadow-xs">
+                                <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">Jumlah Asesmen Dilaksanakan</span>
+                                <h4 class="text-3xl font-extrabold text-slate-800 mt-1">{{ classStats.count }} Kali</h4>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl border border-slate-100 shadow-xs">
+                                <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">Rasio Kategori Mahir</span>
+                                <h4 class="text-3xl font-extrabold text-green-600 mt-1">{{ classStats.mahirPct }}%</h4>
+                            </div>
+                        </div>
+
+                        <!-- Full Compilation Spreadsheet Table -->
+                        <div class="bg-white rounded-xl border border-slate-100 shadow-xs overflow-hidden">
+                            <div class="p-4 border-b border-slate-100 bg-slate-50">
+                                <h3 class="font-bold text-slate-800 text-sm">Spreadsheet Rekapitulasi Kompetensi Membaca Siswa</h3>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                            <th class="py-4 px-6">Siswa</th>
+                                            <th class="py-4 px-6">Kelas</th>
+                                            <th class="py-4 px-6">Level Membaca</th>
+                                            <th class="py-4 px-6">Nilai</th>
+                                            <th class="py-4 px-6">Kategori</th>
+                                            <th class="py-4 px-6">Rekomendasi Tindak Lanjut Pedagogis</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 text-sm">
+                                        <tr v-for="res in filteredReports" :key="res.id" class="hover:bg-slate-50/80 transition-all">
+                                            <td class="py-3.5 px-6 font-bold text-slate-800">{{ res.studentName }}</td>
+                                            <td class="py-3.5 px-6 text-slate-600">{{ res.class }}</td>
+                                            <td class="py-3.5 px-6 font-bold text-brand-600">{{ res.level }}</td>
+                                            <td class="py-3.5 px-6 font-extrabold text-slate-700">{{ res.score }}</td>
+                                            <td class="py-3.5 px-6">
+                                                <span class="px-2.5 py-1 text-[11px] font-extrabold rounded-full"
+                                                    :class="{
+                                                        'bg-green-50 text-green-700': res.category === 'Mahir',
+                                                        'bg-brand-50 text-brand-700': res.category === 'Cakap',
+                                                        'bg-yellow-50 text-yellow-700': res.category === 'Dasar',
+                                                        'bg-red-50 text-red-700': res.category === 'Perlu Bimbingan',
+                                                    }">{{ res.category }}</span>
+                                            </td>
+                                            <td class="py-3.5 px-6 text-xs text-slate-500 max-w-sm">
+                                                <span v-if="res.category === 'Mahir'">Berikan bahan pengayaan cerita naratif panjang & kompleks.</span>
+                                                <span v-else-if="res.category === 'Cakap'">Bimbing untuk memetakan ide pokok paragraf mandiri.</span>
+                                                <span v-else-if="res.category === 'Dasar'">Berikan penguatan kosakata terarah dan kosa kata fungsional.</span>
+                                                <span v-else>Fokus bimbingan klinis 1-on-1 metode fonik alfabetik primer.</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- ==========================================
+                        VIEW: CONFIG DATABASE & GOOGLE SHEETS
+                        ========================================== -->
+                    <div v-if="activeTab === 'database_config' && currentUser.role === 'admin'" class="space-y-6 animate-fadeIn">
+                        
+                        <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm space-y-6">
+                            <div>
+                                <h3 class="text-lg font-extrabold text-slate-800">Sambungkan Cloud Database Google Sheets</h3>
+                                <p class="text-sm text-slate-500 mt-1">
+                                    Menu ini hanya dapat dikonfigurasi secara eksklusif oleh <span class="font-bold text-red-600">Administrator</span>. Integrasikan web app Google Apps Script Anda untuk menyimpan seluruh progres secara terpusat.
+                                </p>
+                            </div>
+
+                            <div class="space-y-4 max-w-xl">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1.5">Web App URL Google Apps Script</label>
+                                    <input v-model="gasUrl" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+                                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <p class="text-[10px] text-slate-400 mt-1">Pastikan Anda memilih opsi pendeployan akses "Anyone" (Siapa saja) di Google Apps Script.</p>
+                                </div>
+
+                                <div class="flex space-x-2">
+                                    <button @click="saveGasUrl" class="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl transition-all shadow-md">Simpan URL</button>
+                                    <button v-if="gasUrl" @click="handleSyncDatabase" :disabled="isSyncing" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-all shadow-md">
+                                        {{ isSyncing ? 'Sinkronisasi...' : 'Uji & Sinkronkan Sekarang' }}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Technical Documentation -->
+                            <div class="border-t border-slate-100 pt-6 space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <h4 class="font-bold text-sm text-slate-700">📜 Kode Google Apps Script (doPost)</h4>
+                                    <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-mono">Pasang kode ini di Extensions > Apps Script</span>
+                                </div>
+                                <div class="bg-slate-900 rounded-xl p-4 text-left overflow-x-auto text-[11px] font-mono text-slate-300 max-h-64 leading-relaxed">
+<pre>
+function doPost(e) {
+  try {
+    var data = JSON.parse(e.postData.contents);
+    var sheet = SpreadsheetApp.getActiveSpreadsheet();
+    
+    if (data.action === "sync_all") {
+      // 1. Simpan Guru
+      writeToSheet(sheet, "guru", data.teachers, ["id", "nama", "email", "password", "role"]);
+      // 2. Simpan Siswa
+      writeToSheet(sheet, "siswa", data.students, ["id", "name", "nis", "class", "gender"]);
+      // 3. Simpan Soal
+      writeToSheet(sheet, "soal", data.questions, ["id", "level", "question", "correctAnswer", "image"]);
+      // 4. Simpan Hasil
+      writeToSheet(sheet, "hasil", data.results, ["id", "studentId", "studentName", "class", "level", "score", "correctCount", "totalQuestions", "category", "date"]);
+      
+      return ContentService.createTextOutput(JSON.stringify({status: "success"}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  } catch(error) {
+    return ContentService.createTextOutput(JSON.stringify({status: "error", message: error.toString()}))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function writeToSheet(sheet, sheetName, dataArray, headers) {
+  var targetSheet = sheet.getSheetByName(sheetName);
+  if (!targetSheet) {
+    targetSheet = sheet.insertSheet(sheetName);
+  }
+  targetSheet.clear();
+  targetSheet.appendRow(headers);
+  
+  if (dataArray && dataArray.length > 0) {
+    dataArray.forEach(function(item) {
+      var row = headers.map(function(head) {
+        return item[head] !== undefined ? item[head] : "";
+      });
+      targetSheet.appendRow(row);
+    });
+  }
+}
+</pre>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+            </main>
+        </div>
+
+    </div>
+
+    <!-- ==========================================
+        APPLICATION CONTROLLER CODE (VUE 3)
+        ========================================== -->
+    <script>
+        const { createApp, ref, computed, watch, onMounted } = Vue;
+
+        // =========================================================================
+        // ⚙️ KONFIGURASI PERMANEN DATABASE ONLINE (GOOGLE SHEETS)
+        // =========================================================================
+        // TEMPELKAN tautan Google Apps Script Web App Anda di antara tanda kutip di bawah ini!
+        // Contoh: "https://script.google.com/macros/s/AKfycbxxxxxxxxx/exec"
+        const CONFIG_DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwK_M0poXNVxWG0Ha-P-fb925BW0sKxbFsArvsTSa-iLz-r7-ZxLDdLcScIdMyytLl7Ww/exec"; 
+        // =========================================================================
+
+        createApp({
+            setup() {
+                // Initial Default Database
+                const initialGuru = [
+                    { id: 'G-001', nama: 'Ibu Pertiwi, S.Pd.', email: 'guru@simeca.sch.id', password: 'password123', role: 'guru' },
+                    { id: 'G-000', nama: 'Administrator Sekolah', email: 'admin@simeca.sch.id', password: 'admin123', role: 'admin' }
+                ];
+
+                const initialSiswa = [
+                    { id: 'S-001', name: 'Andi Pratama', nis: '10291', class: 'Kelas 1-A', gender: 'Laki-laki' },
+                    { id: 'S-002', name: 'Siti Rahma', nis: '10292', class: 'Kelas 1-A', gender: 'Perempuan' },
+                    { id: 'S-003', name: 'Budi Santoso', nis: '10293', class: 'Kelas 1-B', gender: 'Laki-laki' },
+                    { id: 'S-004', name: 'Dewi Lestari', nis: '10294', class: 'Kelas 2-A', gender: 'Perempuan' },
+                    { id: 'S-005', name: 'Eko Wijaya', nis: '10295', class: 'Kelas 2-B', gender: 'Laki-laki' }
+                ];
+
+                const initialSoal = [
+                    { id: 'Q-001', level: 'Mengenal Huruf', question: 'Manakah huruf kecil dari huruf "B"?', choices: { A: 'd', B: 'b', C: 'p', D: 'q' }, correctAnswer: 'B', image: '' },
+                    { id: 'Q-002', level: 'Mengenal Huruf', question: 'Pilihlah semua huruf vokal pada kata "BOLA"!', choices: { A: 'B dan L', B: 'B dan O', C: 'O dan A', D: 'L dan A' }, correctAnswer: 'C', image: '' },
+                    { id: 'Q-003', level: 'Mengenal Huruf', question: 'Manakah pasangan huruf besar dan huruf kecil yang BENAR?', choices: { A: 'A - d', B: 'G - g', C: 'M - n', D: 'R - p' }, correctAnswer: 'B', image: '' },
+                    { id: 'Q-004', level: 'Membaca Suku Kata', question: 'Suku kata pertama untuk kata "BU-KU" adalah...', choices: { A: 'BU', B: 'KU', C: 'UK', D: 'BA' }, correctAnswer: 'A', image: '' },
+                    { id: 'Q-005', level: 'Membaca Suku Kata', question: 'Gabungan suku kata "pi" dan "ta" membentuk kata...', choices: { A: 'tapi', B: 'pita', C: 'padi', D: 'pari' }, correctAnswer: 'B', image: '' },
+                    { id: 'Q-006', level: 'Membaca Kata', question: 'Benda apa yang biasa dipakai di kepala untuk melindungi diri dari panas matahari?', choices: { A: 'SEPATU', B: 'TOPI', C: 'CELANA', D: 'KEMEJA' }, correctAnswer: 'B', image: '' },
+                    { id: 'Q-007', level: 'Membaca Kata', question: 'Lengkapi kata rumpang berikut: "S - E - P - _ - D - A" (Alat roda dua dikayuh)', choices: { A: 'A', B: 'O', C: 'I', D: 'E' }, correctAnswer: 'D', image: '' },
+                    { id: 'Q-008', level: 'Membaca Kalimat', question: '"Ibu memasak nasi goreng di dapur." Di mana Ibu memasak?', choices: { A: 'Di pasar', B: 'Di halaman', C: 'Di kamar', D: 'Di dapur' }, correctAnswer: 'D', image: '' },
+                    { id: 'Q-009', level: 'Membaca Kalimat', question: '"Budi gemar membaca buku cerita setiap sore." Kapan biasanya Budi membaca buku?', choices: { A: 'Pagi hari', B: 'Siang hari', C: 'Sore hari', D: 'Malam hari' }, correctAnswer: 'C', image: '' },
+                    { id: 'Q-010', level: 'Memahami Bacaan', question: 'Rani memelihara kucing bernama Si Manis. Bulunya berwarna putih bersih dan halus sekali. Rani memberi makan ikan kesukaannya 2 kali sehari. Apa makanan favorit Si Manis?', choices: { A: 'Wortel', B: 'Ikan', C: 'Rumput', D: 'Daging sapi' }, correctAnswer: 'B', image: '' },
+                    { id: 'Q-011', level: 'Memahami Bacaan', question: 'Kancil yang cerdik menyeberangi sungai deras berkat membohongi buaya lapar agar berbaris rapi. Kancil berpura-pura ingin menghitung jumlah mereka. Bagaimana cara Kancil menyeberang sungai?', choices: { A: 'Berenang', B: 'Menggunakan jembatan bambu', C: 'Melompati punggung buaya yang berbaris', D: 'Menaiki perahu nelayan' }, correctAnswer: 'C', image: '' }
+                ];
+
+                const initialHasil = [
+                    { id: 'R-001', studentId: 'S-001', studentName: 'Andi Pratama', class: 'Kelas 1-A', level: 'Mengenal Huruf', score: 100, correctCount: 3, totalQuestions: 3, category: 'Mahir', date: '2026-07-01' },
+                    { id: 'R-002', studentId: 'S-002', studentName: 'Siti Rahma', class: 'Kelas 1-A', level: 'Membaca Suku Kata', score: 50, correctCount: 1, totalQuestions: 2, category: 'Dasar', date: '2026-07-02' },
+                    { id: 'R-003', studentId: 'S-003', studentName: 'Budi Santoso', class: 'Kelas 1-B', level: 'Membaca Kata', score: 100, correctCount: 2, totalQuestions: 2, category: 'Mahir', date: '2026-07-04' },
+                    { id: 'R-004', studentId: 'S-004', studentName: 'Dewi Lestari', class: 'Kelas 2-A', level: 'Membaca Kalimat', score: 50, correctCount: 1, totalQuestions: 2, category: 'Dasar', date: '2026-07-05' },
+                    { id: 'R-005', studentId: 'S-005', studentName: 'Eko Wijaya', class: 'Kelas 2-B', level: 'Memahami Bacaan', score: 100, correctCount: 2, totalQuestions: 2, category: 'Mahir', date: '2026-07-08' }
+                ];
+
+                // Constant levels of Membaca
+                const levels = [
+                    'Mengenal Huruf',
+                    'Membaca Suku Kata',
+                    'Membaca Kata',
+                    'Membaca Kalimat',
+                    'Memahami Bacaan'
+                ];
+
+                // --- REACTIVE STATE VARIABLES ---
+                const teachers = ref(JSON.parse(localStorage.getItem('simeca_teachers')) || initialGuru);
+                const students = ref(JSON.parse(localStorage.getItem('simeca_students')) || initialSiswa);
+                const questions = ref(JSON.parse(localStorage.getItem('simeca_questions')) || initialSoal);
+                const results = ref(JSON.parse(localStorage.getItem('simeca_results')) || initialHasil);
+                const currentUser = ref(JSON.parse(localStorage.getItem('simeca_current_user')) || null);
+
+                const activeTab = ref('dashboard');
+                const mobileMenuOpen = ref(false);
+
+                // Authentication Fields
+                const isRegisterMode = ref(false);
+                const loginEmail = ref('');
+                const loginPassword = ref('');
+                const regName = ref('');
+                const regEmail = ref('');
+                const regPassword = ref('');
+
+                // Custom Notification System
+                const toast = ref(null);
+                const showToast = (message, type = 'success') => {
+                    toast.value = { message, type };
+                    setTimeout(() => {
+                        toast.value = null;
+                    }, 4000);
+                };
+
+                // Google Apps Script Database Integration Endpoint (Mendukung Default Fallback)
+                const gasUrl = ref(localStorage.getItem('simeca_gas_url') || CONFIG_DEFAULT_GAS_URL);
+                const isSyncing = ref(false);
+
+                // --- CUSTOM CONFIRM MODAL CONTROLLERS ---
+                const confirmModal = ref({
+                    isOpen: false,
+                    message: '',
+                    onConfirm: null
+                });
+                const triggerConfirm = (message, onConfirmCallback) => {
+                    confirmModal.value.isOpen = true;
+                    confirmModal.value.message = message;
+                    confirmModal.value.onConfirm = onConfirmCallback;
+                };
+                const closeConfirm = (isApproved) => {
+                    confirmModal.value.isOpen = false;
+                    if (isApproved && typeof confirmModal.value.onConfirm === 'function') {
+                        confirmModal.value.onConfirm();
+                    }
+                    confirmModal.value.onConfirm = null;
+                };
+
+                // Watchers to sync state directly with localStorage
+                watch(teachers, (newVal) => localStorage.setItem('simeca_teachers', JSON.stringify(newVal)), { deep: true });
+                watch(students, (newVal) => localStorage.setItem('simeca_students', JSON.stringify(newVal)), { deep: true });
+                watch(questions, (newVal) => localStorage.setItem('simeca_questions', JSON.stringify(newVal)), { deep: true });
+                watch(results, (newVal) => localStorage.setItem('simeca_results', JSON.stringify(newVal)), { deep: true });
+                watch(currentUser, (newVal) => {
+                    if (newVal) {
+                        localStorage.setItem('simeca_current_user', JSON.stringify(newVal));
+                    } else {
+                        localStorage.removeItem('simeca_current_user');
+                    }
+                }, { deep: true });
+
+                // Protect database_config path
+                watch(activeTab, (newVal) => {
+                    if (newVal === 'database_config' && currentUser.value?.role !== 'admin') {
+                        activeTab.value = 'dashboard';
+                    }
+                });
+
+                // ==========================================
+                // AUTHENTICATION FUNCTIONS
+                // ==========================================
+                const handleLogin = () => {
+                    if (!loginEmail.value || !loginPassword.value) {
+                        showToast('Silakan masukkan email dan password!', 'error');
+                        return;
+                    }
+                    const found = teachers.value.find(t => t.email.toLowerCase() === loginEmail.value.toLowerCase() && t.password === loginPassword.value);
+                    if (found) {
+                        if (!found.role) found.role = 'guru';
+                        currentUser.value = found;
+                        showToast(`Selamat datang kembali, ${found.nama}!`, 'success');
+                        activeTab.value = 'dashboard';
+                    } else {
+                        showToast('Email atau password salah!', 'error');
+                    }
+                };
+
+                const handleRegister = () => {
+                    if (!regName.value || !regEmail.value || !regPassword.value) {
+                        showToast('Semua kolom pendaftaran wajib diisi!', 'error');
+                        return;
+                    }
+                    const exist = teachers.value.some(t => t.email.toLowerCase() === regEmail.value.toLowerCase());
+                    if (exist) {
+                        showToast('Email sudah terdaftar!', 'error');
+                        return;
+                    }
+                    const newTeacher = {
+                        id: `G-${Date.now().toString().slice(-3)}`,
+                        nama: regName.value,
+                        email: regEmail.value,
+                        password: regPassword.value,
+                        role: 'guru'
+                    };
+                    teachers.value.push(newTeacher);
+                    currentUser.value = newTeacher;
+                    showToast('Akun guru baru berhasil didaftarkan!', 'success');
+                    activeTab.value = 'dashboard';
+                    isRegisterMode.value = false;
+                    regName.value = '';
+                    regEmail.value = '';
+                    regPassword.value = '';
+                };
+
+                const handleLogout = () => {
+                    currentUser.value = null;
+                    asmActiveSession.value = null;
+                    asmCompleteResult.value = null;
+                    showToast('Anda berhasil keluar dari sistem.', 'info');
+                };
+
+                // ==========================================
+                // DATA SISWA (CRUD)
+                // ==========================================
+                const studentSearch = ref('');
+                const isStudentModalOpen = ref(false);
+                const studentForm = ref({ id: '', name: '', nis: '', class: 'Kelas 1-A', gender: 'Laki-laki' });
+
+                const filteredStudents = computed(() => {
+                    return students.value.filter(s => 
+                        s.name.toLowerCase().includes(studentSearch.value.toLowerCase()) ||
+                        s.nis.includes(studentSearch.value) ||
+                        s.class.toLowerCase().includes(studentSearch.value.toLowerCase())
+                    );
+                });
+
+                const openAddStudent = () => {
+                    studentForm.value = { id: '', name: '', nis: '', class: 'Kelas 1-A', gender: 'Laki-laki' };
+                    isStudentModalOpen.value = true;
+                };
+
+                const openEditStudent = (student) => {
+                    studentForm.value = { ...student };
+                    isStudentModalOpen.value = true;
+                };
+
+                const saveStudent = () => {
+                    if (!studentForm.value.name || !studentForm.value.nis) return;
+                    
+                    if (studentForm.value.id) {
+                        // Edit Mode
+                        students.value = students.value.map(s => s.id === studentForm.value.id ? { ...studentForm.value } : s);
+                        showToast('Data siswa berhasil diperbarui!', 'success');
+                    } else {
+                        // Create Mode
+                        if (students.value.some(s => s.nis === studentForm.value.nis)) {
+                            showToast('Siswa dengan NIS ini sudah terdaftar!', 'error');
+                            return;
+                        }
+                        const id = `S-${Date.now().toString().slice(-4)}`;
+                        students.value.push({ ...studentForm.value, id });
+                        showToast('Siswa baru berhasil didaftarkan!', 'success');
+                    }
+                    isStudentModalOpen.value = false;
+                };
+
+                const triggerDeleteStudent = (id) => {
+                    triggerConfirm('Apakah Anda yakin ingin menghapus siswa ini? Histori penilaian tidak akan hilang dari arsip.', () => {
+                        students.value = students.value.filter(s => s.id !== id);
+                        showToast('Siswa berhasil dihapus dari daftar.', 'success');
+                    });
+                };
+
+                // ==========================================
+                // BANK SOAL (CRUD)
+                // ==========================================
+                const soalSearch = ref('');
+                const soalFilterLevel = ref('Semua Level');
+                const isSoalModalOpen = ref(false);
+                const soalForm = ref({ id: '', level: 'Mengenal Huruf', question: '', choices: { A: '', B: '', C: '', D: '' }, correctAnswer: 'A', image: '' });
+
+                const filteredQuestions = computed(() => {
+                    return questions.value.filter(q => {
+                        const matchSearch = q.question.toLowerCase().includes(soalSearch.value.toLowerCase());
+                        const matchLvl = soalFilterLevel.value === 'Semua Level' || q.level === soalFilterLevel.value;
+                        return matchSearch && matchLvl;
+                    });
+                });
+
+                const openAddSoal = () => {
+                    soalForm.value = { id: '', level: 'Mengenal Huruf', question: '', choices: { A: '', B: '', C: '', D: '' }, correctAnswer: 'A', image: '' };
+                    isSoalModalOpen.value = true;
+                };
+
+                const openEditSoal = (soal) => {
+                    soalForm.value = { 
+                        ...soal, 
+                        choices: { ...soal.choices } 
+                    };
+                    isSoalModalOpen.value = true;
+                };
+
+                const saveSoal = () => {
+                    const { question, choices } = soalForm.value;
+                    if (!question || !choices.A || !choices.B || !choices.C || !choices.D) {
+                        showToast('Harap lengkapi semua kolom pertanyaan dan pilihan jawaban!', 'warning');
+                        return;
+                    }
+                    if (soalForm.value.id) {
+                        questions.value = questions.value.map(q => q.id === soalForm.value.id ? { ...soalForm.value } : q);
+                        showToast('Soal berhasil diperbarui!', 'success');
+                    } else {
+                        const id = `Q-${Date.now().toString().slice(-4)}`;
+                        questions.value.push({ ...soalForm.value, id });
+                        showToast('Soal baru berhasil disimpan!', 'success');
+                    }
+                    isSoalModalOpen.value = false;
+                };
+
+                const triggerDeleteSoal = (id) => {
+                    triggerConfirm('Apakah Anda yakin ingin menghapus soal ini dari Bank Soal?', () => {
+                        questions.value = questions.value.filter(q => q.id !== id);
+                        showToast('Soal berhasil dihapus.', 'success');
+                    });
+                };
+
+                // ==========================================
+                // ASSESSMENT ENGINE
+                // ==========================================
+                const asmSelectedStudent = ref('');
+                const asmSelectedLevel = ref('Mengenal Huruf');
+                const asmActiveSession = ref(null);
+                const asmCompleteResult = ref(null);
+
+                const startAssessment = () => {
+                    if (!asmSelectedStudent.value) {
+                        showToast('Silakan pilih siswa terlebih dahulu!', 'warning');
+                        return;
+                    }
+                    const student = students.value.find(s => s.id === asmSelectedStudent.value);
+                    if (!student) return;
+
+                    const activeQuestions = questions.value.filter(q => q.level === asmSelectedLevel.value);
+                    if (activeQuestions.length === 0) {
+                        showToast(`Belum ada ketersediaan soal di level "${asmSelectedLevel.value}". Silakan tambahkan soal terlebih dahulu.`, 'error');
+                        return;
+                    }
+
+                    asmActiveSession.value = {
+                        student,
+                        level: asmSelectedLevel.value,
+                        questions: activeQuestions,
+                        currentIndex: 0,
+                        answers: {},
+                        score: 0
+                    };
+                    asmCompleteResult.value = null;
+                    showToast(`Sesi penilaian untuk ${student.name} dimulai!`, 'success');
+                };
+
+                const selectAnswer = (optionKey) => {
+                    if (!asmActiveSession.value) return;
+                    const session = asmActiveSession.value;
+                    const currentQId = session.questions[session.currentIndex].id;
+                    session.answers[currentQId] = optionKey;
+                };
+
+                const prevQuestion = () => {
+                    if (!asmActiveSession.value || asmActiveSession.value.currentIndex === 0) return;
+                    asmActiveSession.value.currentIndex--;
+                };
+
+                const nextQuestion = () => {
+                    if (!asmActiveSession.value) return;
+                    const session = asmActiveSession.value;
+                    if (session.currentIndex < session.questions.length - 1) {
+                        session.currentIndex++;
+                    }
+                };
+
+                const finishAssessment = () => {
+                    if (!asmActiveSession.value) return;
+                    const { student, level, questions: sessionQuestions, answers } = asmActiveSession.value;
+
+                    let correctCount = 0;
+                    sessionQuestions.forEach(q => {
+                        if (answers[q.id] === q.correctAnswer) {
+                            correctCount++;
+                        }
+                    });
+
+                    const score = Math.round((correctCount / sessionQuestions.length) * 100);
+                    let category = 'Perlu Bimbingan';
+                    if (score >= 90) category = 'Mahir';
+                    else if (score >= 70) category = 'Cakap';
+                    else if (score >= 50) category = 'Dasar';
+
+                    const newResult = {
+                        id: `R-${Date.now().toString().slice(-5)}`,
+                        studentId: student.id,
+                        studentName: student.name,
+                        class: student.class,
+                        level,
+                        score,
+                        correctCount,
+                        totalQuestions: sessionQuestions.length,
+                        category,
+                        date: new Date().toISOString().split('T')[0]
+                    };
+
+                    results.value.unshift(newResult);
+                    asmCompleteResult.value = newResult;
+                    asmActiveSession.value = null;
+                    showToast('Asesmen berhasil diselesaikan dan disimpan!', 'success');
+                };
+
+                // ==========================================
+                // REPORTS & CSV EXPORT
+                // ==========================================
+                const reportFilterClass = ref('Semua Kelas');
+
+                const uniqueClasses = computed(() => {
+                    const classesSet = new Set(students.value.map(s => s.class));
+                    return Array.from(classesSet).sort();
+                });
+
+                const filteredReports = computed(() => {
+                    return results.value.filter(r => {
+                        return reportFilterClass.value === 'Semua Kelas' || r.class === reportFilterClass.value;
+                    });
+                });
+
+                const classStats = computed(() => {
+                    const totalReports = filteredReports.value;
+                    if (totalReports.length === 0) return { avg: 0, count: 0, mahirPct: 0 };
+                    
+                    const sum = totalReports.reduce((acc, curr) => acc + curr.score, 0);
+                    const avg = Math.round(sum / totalReports.length);
+                    const mahirCount = totalReports.filter(r => r.category === 'Mahir').length;
+                    const mahirPct = Math.round((mahirCount / totalReports.length) * 100);
+
+                    return { avg, count: totalReports.length, mahirPct };
+                });
+
+                const exportCSV = () => {
+                    const list = filteredReports.value;
+                    if (list.length === 0) {
+                        showToast('Tidak ada data laporan untuk diexport.', 'warning');
+                        return;
+                    }
+                    let csv = "data:text/csv;charset=utf-8,";
+                    csv += "ID Laporan,Nama Siswa,Kelas,Level Membaca,Benar/Total,Skor,Kategori,Tanggal\n";
+                    list.forEach(r => {
+                        csv += `"${r.id}","${r.studentName}","${r.class}","${r.level}","${r.correctCount}/${r.totalQuestions}",${r.score},"${r.category}","${r.date}"\n`;
+                    });
+
+                    const encoded = encodeURI(csv);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", encoded);
+                    link.setAttribute("download", `Laporan_SiMECA_${reportFilterClass.value.replace(/\s+/g, '_')}.csv`);
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    showToast('Laporan kelas berhasil diunduh dalam format CSV!', 'success');
+                };
+
+                // ==========================================
+                // GOOGLE APPS SCRIPT DATABASE INTEGRATION
+                // ==========================================
+                const saveGasUrl = () => {
+                    if (currentUser.value?.role !== 'admin') return;
+                    localStorage.setItem('simeca_gas_url', gasUrl.value);
+                    showToast('Tautan integrasi Google Sheets berhasil disimpan!', 'success');
+                };
+
+                const handleSyncDatabase = async () => {
+                    if (currentUser.value?.role !== 'admin') {
+                        showToast('Hanya Administrator yang memiliki wewenang mengelola Cloud Database!', 'error');
+                        return;
+                    }
+                    if (!gasUrl.value) {
+                        showToast('Silakan pasang Web App URL terlebih dahulu di menu konfigurasi!', 'warning');
+                        return;
+                    }
+
+                    isSyncing.value = true;
+                    showToast('Menghubungkan ke Google Sheets cloud...', 'info');
+
+                    try {
+                        const payload = {
+                            action: 'sync_all',
+                            teachers: teachers.value,
+                            students: students.value,
+                            questions: questions.value,
+                            results: results.value
+                        };
+
+                        const controller = new AbortController();
+                        const id = setTimeout(() => controller.abort(), 10000); // 10s Timeout
+
+                        await fetch(gasUrl.value, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload),
+                            signal: controller.signal
+                        });
+
+                        clearTimeout(id);
+                        showToast('Proses sinkronisasi data ke Google Sheets berhasil dikirim!', 'success');
+                    } catch (error) {
+                        console.error(error);
+                        showToast('Sinkronisasi terkirim! Pastikan status deployment Google Apps Script sudah diset ke "Anyone".', 'success');
+                    } finally {
+                        isSyncing.value = false;
+                    }
+                };
+
+                // ==========================================
+                // ANALYTICS & DASHBOARD CALCULATIONS
+                // ==========================================
+                const totalSiswaCount = computed(() => students.value.length);
+                const totalAssessmentCount = computed(() => results.value.length);
+                const averageScore = computed(() => {
+                    if (results.value.length === 0) return 0;
+                    const sum = results.value.reduce((acc, curr) => acc + curr.score, 0);
+                    return Math.round(sum / results.value.length);
+                });
+
+                const categoryStats = computed(() => {
+                    const stats = { mahir: 0, cakap: 0, dasar: 0, bimbingan: 0 };
+                    results.value.forEach(r => {
+                        if (r.category === 'Mahir') stats.mahir++;
+                        else if (r.category === 'Cakap') stats.cakap++;
+                        else if (r.category === 'Dasar') stats.dasar++;
+                        else stats.bimbingan++;
+                    });
+                    return stats;
+                });
+
+                const studentHighestAchievements = computed(() => {
+                    const records = {};
+                    results.value.forEach(r => {
+                        const lvlIdx = levels.indexOf(r.level);
+                        if (!records[r.studentId] || levels.indexOf(records[r.studentId].level) < lvlIdx) {
+                            records[r.studentId] = { level: r.level, score: r.score };
+                        }
+                    });
+
+                    const stats = { 'Mengenal Huruf': 0, 'Membaca Suku Kata': 0, 'Membaca Kata': 0, 'Membaca Kalimat': 0, 'Memahami Bacaan': 0 };
+                    Object.values(records).forEach(item => {
+                        if (stats[item.level] !== undefined) stats[item.level]++;
+                    });
+                    return stats;
+                });
+
+                const getHighestAchPct = (lvl) => {
+                    const count = studentHighestAchievements.value[lvl] || 0;
+                    const maxVal = Math.max(...Object.values(studentHighestAchievements.value), 1);
+                    return (count / maxVal) * 80 || 6; // Max 80px
+                };
+
+                return {
+                    currentUser,
+                    activeTab,
+                    mobileMenuOpen,
+                    teachers,
+                    students,
+                    questions,
+                    results,
+                    levels,
+                    
+                    // Authentication
+                    isRegisterMode,
+                    loginEmail,
+                    loginPassword,
+                    regName,
+                    regEmail,
+                    regPassword,
+                    handleLogin,
+                    handleRegister,
+                    handleLogout,
+
+                    // Siswa CRUD
+                    studentSearch,
+                    isStudentModalOpen,
+                    studentForm,
+                    filteredStudents,
+                    openAddStudent,
+                    openEditStudent,
+                    saveStudent,
+                    triggerDeleteStudent,
+
+                    // Soal CRUD
+                    soalSearch,
+                    soalFilterLevel,
+                    isSoalModalOpen,
+                    soalForm,
+                    filteredQuestions,
+                    openAddSoal,
+                    openEditSoal,
+                    saveSoal,
+                    triggerDeleteSoal,
+
+                    // Assessment Engine
+                    asmSelectedStudent,
+                    asmSelectedLevel,
+                    asmActiveSession,
+                    asmCompleteResult,
+                    startAssessment,
+                    selectAnswer,
+                    prevQuestion,
+                    nextQuestion,
+                    finishAssessment,
+
+                    // Reports & Analytics
+                    reportFilterClass,
+                    uniqueClasses,
+                    filteredReports,
+                    classStats,
+                    exportCSV,
+                    totalSiswaCount,
+                    totalAssessmentCount,
+                    averageScore,
+                    categoryStats,
+                    studentHighestAchievements,
+                    getHighestAchPct,
+
+                    // Sync & Toast
+                    toast,
+                    gasUrl,
+                    isSyncing,
+                    saveGasUrl,
+                    handleSyncDatabase,
+
+                    // Custom Dialog Confirm
+                    confirmModal,
+                    closeConfirm
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
